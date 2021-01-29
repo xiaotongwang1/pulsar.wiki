@@ -22,7 +22,7 @@
 
 原始: zkc.create\(path + "/ledgers", new byte\[0\], Ids.OPEN\_ACL\_UNSAFE, CreateMode.PERSISTENT\);
 
-修改后：zkc.create\(path +"/ledgers/available", new byte\[0\], Ids.OPEN\_ACL\_UNSAFE, CreateMode.PERSISTENT\);
+修改后：zkc.create\(path +"/ledgers/available", new byte\[0\], Ids.CREATOR\_ALL\_ACL, CreateMode.PERSISTENT\);
 
 Todo：平滑升级，需要在额外加个System properties开关
 
@@ -34,52 +34,42 @@ Todo：平滑升级，需要在额外加个System properties开关
 
 由于没有内网DNS解析器，设置advertisedAddress为IP
 
-+
-+      public String getAdvertisedAddress() {
-+          try {
-+            if ("ip".equals(advertisedAddress)) {
-+                return getLocalIp();
-+            }
-+            return advertisedAddress;
-+          } catch (Exception e) {
-+            return advertisedAddress;
-+          }
-+      }
-+
-+      public static String getLocalIp() {
-+          try {
-+              Enumeration<NetworkInterface\> netInterfaces = NetworkInterface.getNetworkInterfaces();
-+            while (null != netInterfaces && netInterfaces.hasMoreElements()) {
-+                NetworkInterface nif = netInterfaces.nextElement();
-+                String name = nif.getName();
-+                if ("lo".equals(name) || name.startsWith("lo:")) {
-+                    continue;
-+                }
-+
-+                  Enumeration<InetAddress> iparray = nif.getInetAddresses();
-+                while (iparray.hasMoreElements()) {
-+                    InetAddress ia = iparray.nextElement();
-+                    if \(ia.getAddress\(\).length != 4\) \{
 
-+                          continue;
+      public String getAdvertisedAddress() {
+          try {
+            if ("ip".equals(advertisedAddress)) {
+                return getLocalIp();
+            }
+            return advertisedAddress;
+          } catch (Exception e) {
+            return advertisedAddress;
+          }
+      }
 
-+                    \}
+      public static String getLocalIp() {
+          try {
+              Enumeration<NetworkInterface> netInterfaces = NetworkInterface.getNetworkInterfaces();
+            while (null != netInterfaces && netInterfaces.hasMoreElements()) {
+                NetworkInterface nif = netInterfaces.nextElement();
+                String name = nif.getName();
+                if ("lo".equals(name) || name.startsWith("lo:")) {
+                    continue;
+                }
 
-+                    return ia.getHostAddress\(\);
-
-+                \}
-
-+            \}
-
-+          \} catch \(SocketException e\) \{
-
-+            throw new UnsupportedOperationException\("Can not get local IP"\);
-
-+          \}
-
-+          throw new UnsupportedOperationException\("Can not get local IP"\);
-
-+      \}
+                  Enumeration<InetAddress> iparray = nif.getInetAddresses();
+                while (iparray.hasMoreElements()) {
+                    InetAddress ia = iparray.nextElement();
+                    if (ia.getAddress().length != 4) {
+                          continue;
+                    }
+                    return ia.getHostAddress();
+                }
+            }
+          } catch (SocketException e) {
+            throw new UnsupportedOperationException("Can not get local IP");
+          }
+          throw new UnsupportedOperationException("Can not get local IP");
+      }
 
 ## Prometheus客户端IP白名单限制（安全建议）+支持json格式<a name="section141745451104"></a>
 
