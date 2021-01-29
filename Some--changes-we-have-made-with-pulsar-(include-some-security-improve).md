@@ -88,43 +88,50 @@ Metrics servlet接口支持返回JSON格式，方便除了Prometheus系统外的
 
 示例:
 ```
-\[+      private static void metric\(SimpleTextOutputStream stream, String cluster, String name, long value,
+                // ip limit
+                if (limitClientIps != null && !limitClientIps.isEmpty()) {
+                    String clientIp = getRemoteAddr(request);
+                    if (StringUtils.isEmpty(clientIp) || !limitClientIps.contains(clientIp)) {
+                        log.warn("clientIp {} not in the limitClientIps {} ", clientIp, limitClientIps);
 
-+            boolean jsonFormat\) \{
+                        res.setStatus(HttpStatus.FORBIDDEN_403);
+                        res.setContentType("text/plain");
+                        res.getOutputStream().write("illegal access ip".getBytes());
+                        context.complete();
+                        return;
+                    }
+                }
 
-+          if \(!jsonFormat\) \{
+//...............
 
-+            TopicStats.metricType\(stream, name\);
+        if (!jsonFormat) {
 
-+              stream.write\(name\).write\("\{cluster=\\""\).write\(cluster\).write\("\\"\} "\).write\(value\).write\(' '\)
+            metricType(stream, name);
+            stream.write(name).write("{cluster=\"").write(cluster).write("\", namespace=\"").write(namespace)
+                    .write("\",topic=\"").write(topic).write("\",subscription=\"").write(subscription)
+                    .write("\",consumer_name=\"").write(consumerName).write("\",consumer_id=\"").write(consumerId)
+                    .write("\"} ");
+            stream.write(value).write(' ').write(System.currentTimeMillis()).write('\n');
 
-+                    .write\(System.currentTimeMillis\(\)\).write\('\\n'\);
+        } else {
+            JSONObject json = new JSONObject();
+            json.put("plugin_id", "broker");
+            json.put("ip", LOCAL_IP);
+            json.put("type", "gauge");
+            json.put(name, value);
+            json.put("timestamp", System.currentTimeMillis());
+            json.put("cluster", cluster);
 
-+
-
-+          \} else \{
-
-+            JSONObject json = new JSONObject\(\);
-
-+            json.put\("plugin\_id", "broker"\);
-
-+            json.put\("ip", LOCAL\_IP\);
-
-+            json.put\("type", "gauge"\);
-
-+            json.put\(name, value\);
-
-+            json.put\("timestamp", System.currentTimeMillis\(\)\);
-
-+            json.put\("cluster", cluster\);
-
-+            stream.write\(json.toString\(\)\);
-
-+            stream.write\('\\n'\);
-
-+          \}
-
-\}
+            JSONObject jsonMetrics = new JSONObject();
+            jsonMetrics.put("namespace", namespace);
+            jsonMetrics.put("topic", topic);
+            jsonMetrics.put("subscription", subscription);
+            jsonMetrics.put("consumer_name", consumerName);
+            jsonMetrics.put("consumer_id", consumerId);
+            json.put("metric", jsonMetrics);
+            stream.write(json.toString());
+            stream.write('\n');
+        }
 ```
 ## 支持Bookkeeper Client可配置zookeeper session timeout<a name="section65861471809"></a>
 
@@ -132,7 +139,7 @@ Metrics servlet接口支持返回JSON格式，方便除了Prometheus系统外的
 
 **修改说明：**
 ```
-+          bkConf.setZkTimeout\(\(int\)conf.getZooKeeperSessionTimeoutMillis\(\)\);
++          bkConf.setZkTimeout((int)conf.getZooKeeperSessionTimeoutMillis());
 ```
 ## Prometheus统计zookeeper链接数建议加上安全连接数<a name="section2811103210314"></a>
 
@@ -142,28 +149,24 @@ Metrics servlet接口支持返回JSON格式，方便除了Prometheus系统外的
 
 当前zookeeper开启安全模式时，链接数需要加上安全链接数
 ```
--                            return cnxFactory.getNumAliveConnections\(\);
-
--                        \} else \{
-
--                            return -1;
-
-+                            connections += cnxFactory.getNumAliveConnections\(\);
-
-\}
-
-+
-
-+                        ServerCnxnFactory secCnxFactory = zkServer.getSecureServerCnxnFactory\(\);
-
-+                        if \(secCnxFactory != null\) \{
-
-+                            connections += secCnxFactory.getNumAliveConnections\(\);
-
-+                        \}
-
-+                        return connections;
-
+        Gauge.build().name("zookeeper_server_connections").help("Number of currently opened connections").create()
+                .setChild(new Gauge.Child() {
+                    @Override
+                    public double get() {
+                        int connections = -1;
+    
+                        ServerCnxnFactory cnxFactory = zkServer.getServerCnxnFactory();
+                        if (cnxFactory != null) {
+                            connections += cnxFactory.getNumAliveConnections();
+                        }
+    
+                        ServerCnxnFactory secCnxFactory = zkServer.getSecureServerCnxnFactory();
+                        if (secCnxFactory != null) {
+                            connections += secCnxFactory.getNumAliveConnections();
+                        }
+                        return connections;
+                    }
+                }).register();
 
 ```
 # 非侵入式修改<a name="ZH-CN_TOPIC_0000001093291087"></a>
