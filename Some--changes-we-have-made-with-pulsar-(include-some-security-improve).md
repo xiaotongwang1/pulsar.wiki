@@ -184,7 +184,7 @@ Metrics servlet接口支持返回JSON格式，方便除了Prometheus系统外的
 
 为什么不采用SASL/Kerberos?
 
-zookeeper SASL/kerberos需要引入KDC，增加系统组网复杂度
+zookeeper SASL/kerberos需要引入KDC，增加系统组网复杂度，此外常用的MIT kerberos受美国EAR出口管制，heimdal kerberos功能测试可用，只是商用案例少
 
 可是SASL/DIGEST-MD5,由于DIGEST签名算法不安全，目前建议开启TLS通道加密
 
