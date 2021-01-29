@@ -35,55 +35,30 @@ Todo：平滑升级，需要在额外加个System properties开关
 由于没有内网DNS解析器，设置advertisedAddress为IP
 
 +
-
-+      public String getAdvertisedAddress\(\) \{
-
-+          try \{
-
-+            if \("ip".equals\(advertisedAddress\)\) \{
-
-+                return getLocalIp\(\);
-
-+            \}
-
++      public String getAdvertisedAddress() {
++          try {
++            if ("ip".equals(advertisedAddress)) {
++                return getLocalIp();
++            }
 +            return advertisedAddress;
-
-+          \} catch \(Exception e\) \{
-
++          } catch (Exception e) {
 +            return advertisedAddress;
-
-+          \}
-
-+      \}
-
++          }
++      }
 +
-
-+      public static String getLocalIp\(\) \{
-
-+          try \{
-
-+              Enumeration<NetworkInterface\> netInterfaces = NetworkInterface.getNetworkInterfaces\(\);
-
-+            while \(null != netInterfaces && netInterfaces.hasMoreElements\(\)\) \{
-
-+                NetworkInterface nif = netInterfaces.nextElement\(\);
-
-+                String name = nif.getName\(\);
-
-+                if \("lo".equals\(name\) || name.startsWith\("lo:"\)\) \{
-
++      public static String getLocalIp() {
++          try {
++              Enumeration<NetworkInterface\> netInterfaces = NetworkInterface.getNetworkInterfaces();
++            while (null != netInterfaces && netInterfaces.hasMoreElements()) {
++                NetworkInterface nif = netInterfaces.nextElement();
++                String name = nif.getName();
++                if ("lo".equals(name) || name.startsWith("lo:")) {
 +                    continue;
-
-+                \}
-
++                }
 +
-
-+                  Enumeration<InetAddress\> iparray = nif.getInetAddresses\(\);
-
-+                while \(iparray.hasMoreElements\(\)\) \{
-
-+                    InetAddress ia = iparray.nextElement\(\);
-
++                  Enumeration<InetAddress> iparray = nif.getInetAddresses();
++                while (iparray.hasMoreElements()) {
++                    InetAddress ia = iparray.nextElement();
 +                    if \(ia.getAddress\(\).length != 4\) \{
 
 +                          continue;
