@@ -188,7 +188,7 @@ zookeeper SASL/kerberos需要引入KDC，增加系统组网复杂度
 **修改示例：**
 
 1.  环境变量
-
+```
     -Djava.security.auth.login.config=$\{ZOOBINDIR\}/../conf/zookeeper\_server\_jaas.conf
 
     -Dzookeeper.serverCnxnFactory=org.apache.zookeeper.server.NettyServerCnxnFactory
@@ -216,9 +216,9 @@ zookeeper SASL/kerberos需要引入KDC，增加系统组网复杂度
     -Dzookeeper.ssl.quorum.hostnameVerification=false
 
     -Dzookeeper.ssl.quorum.ciphersuites=TLS\_ECDHE\_ECDSA\_WITH\_AES\_128\_GCM\_SHA256,TLS\_ECDHE\_ECDSA\_WITH\_AES\_256\_GCM\_SHA384,TLS\_ECDHE\_RSA\_WITH\_AES\_128\_GCM\_SHA256,TLS\_ECDHE\_RSA\_WITH\_AES\_256\_GCM\_SHA384
-
+```
 2.  zoo.conf
-
+```
     authProvider.1=org.apache.zookeeper.server.auth.SASLAuthenticationProvider
 
     requireClientAuthScheme=sasl
@@ -242,9 +242,9 @@ zookeeper SASL/kerberos需要引入KDC，增加系统组网复杂度
     4lw.commands.whitelist==stat,ruok,mntr,stat
 
     clientPortAddress=127.0.0.1
-
+```
 3.  jaas.conf
-
+```
     Server \{
 
     xxx.DigestLoginModule required
@@ -288,9 +288,9 @@ zookeeper SASL/kerberos需要引入KDC，增加系统组网复杂度
     password="xxx";
 
     \};
-
+```
 4.  初始化脚本
-
+```
     sh zkCli.sh -server 127.0.0.1:2181 setAcl /zookeeper/config sasl:admin:cdrwa,world:anyone:r
 
     sh zkCli.sh -server 127.0.0.1:2181 setAcl /zookeeper/quota sasl:admin:cdrwa,world:anyone:r
@@ -298,7 +298,7 @@ zookeeper SASL/kerberos需要引入KDC，增加系统组网复杂度
     sh zkCli.sh -server 127.0.0.1:2181 setAcl /zookeeper sasl:admin:cdrwa,world:anyone:r
 
     sh zkCli.sh -server 127.0.0.1:2181 setAcl / sasl:admin:cdrwa,world:anyone:r
-
+```
 
 ## Broker安全加固<a name="section77110388718"></a>
 
@@ -322,242 +322,80 @@ zookeeper SASL/kerberos需要引入KDC，增加系统组网复杂度
 **修改示例：**
 
 **SASL/SCRAM-SHA256示例代码：**
-
+```
 class: AuthenticationStateSCRAM implements AuthenticationState
+     @Override
+    public AuthData authenticate(AuthData authData) throws AuthenticationException {
+
+        String clientAddress;
+
+        if (!authenticationDataSource.hasDataFromPeer()) {
+            throw new AuthenticationException("pulsar server scrame auth does not have a client address ");
+        }
+
+        SocketAddress socketAddress = authenticationDataSource.getPeerAddress();
+        clientAddress = socketAddress.toString();
+
+        if (ScramStage.INIT.equals(stage)) {
+			//....
+            return AuthData.of(serverFirstMessage.getBytes(StandardCharsets.UTF_8));
+
+        } else if (ScramStage.FIRST.equals(stage)) {
+ 
+			//....
+            return AuthData.of(serverFinalMessage.getBytes(StandardCharsets.UTF_8));
+ 
+
+        } else if (ScramStage.FINAL.equals(stage)) {
+            stage = ScramStage.FINISH;
+            LOG.info("pulsar server scrame auth finish with success");
+            return null;
+        } else {
+            LOG.error("pulsar server scrame auth error with invalid stage");
+            throw new AuthenticationException(
+                "Authentication datasource stage is invalid: " + stage + ", from client: " + credential);
+        }
+    }
+```
 
-@Override
-
-public AuthData authenticate\(AuthData authData\) throws AuthenticationException \{
-
-String clientAddress;
-
-if \(!authenticationDataSource.hasDataFromPeer\(\)\) \{
-
-throw new AuthenticationException\("pulsar server scrame auth does not have a client address "\);
-
-\}
-
-SocketAddress socketAddress = authenticationDataSource.getPeerAddress\(\);
-
-clientAddress = socketAddress.toString\(\);
-
-if \(ScramStage.INIT.equals\(stage\)\) \{
-
-if \(authData == null\) \{
-
-throw new AuthenticationException\(
-
-"pulsar server scrame auth does not have a client message, from client: " + clientAddress\);
-
-\}
-
-String clientFirstMessage = new String\(authData.getBytes\(\), UTF\_8\);
-
-if \(clientFirstMessage.isEmpty\(\)\) \{
-
-throw new AuthenticationException\(
-
-"pulsar server scrame auth client\_first\_message is empty, from client: " + clientAddress\);
-
-\}
-
-Matcher m = CLIENT\_FIRST\_MESSAGE.matcher\(clientFirstMessage\);
-
-if \(!m.matches\(\)\) \{
-
-throw new AuthenticationException\(
-
-"pulsar server scrame auth client\_first\_message is invalid, format error " + clientAddress\);
-
-\}
-
-// n,,n=user,r=fyko+d2lbbFgONRv9qkxdawL
-
-clientFirstMessageBare = m.group\(5\);
-
-credential = m.group\(6\);
-
-String clientNonce = m.group\(7\);
-
-String salt = Base64.getEncoder\(\).encodeToString\(getSaltByUser\(credential\)\);
-
-int iteration = getIterationByUser\(credential\);
-
-mixNonce = clientNonce + mServerPartNonce;
-
-serverFirstMessage = String.format\(Locale.ROOT, "r=%s,s=%s,i=%d", mixNonce, salt, iteration\);
-
-stage = ScramStage.FIRST;
-
-LOG.info\(
-
-"pulsar server scrame auth handler client\_first\_message success and return server\_first\_message \{\}",
-
-credential\);
-
-return AuthData.of\(serverFirstMessage.getBytes\(StandardCharsets.UTF\_8\)\);
-
-\} else if \(ScramStage.FIRST.equals\(stage\)\) \{
-
-try \{
-
-if \(authData == null\) \{
-
-throw new AuthenticationException\(
-
-"pulsar server scrame auth does not have a client\_final\_Message, from client: " + credential\);
-
-\}
-
-String clientFinalMessage = new String\(authData.getBytes\(\), UTF\_8\);
-
-Matcher m = CLIENT\_FINAL\_MESSAGE.matcher\(clientFinalMessage\);
-
-if \(!m.matches\(\)\) \{
-
-stage = ScramStage.FINISH;
-
-throw new AuthenticationException\(
-
-"pulsar server scrame auth  client\_final\_Message invalid, from client: " + credential\);
-
-\}
-
-String clientFinalMessageWithoutProof = m.group\(1\);
-
-String clientNonce = m.group\(3\);
-
-String proof = m.group\(4\);
-
-if \(!mixNonce.equals\(clientNonce\)\) \{
-
-stage = ScramStage.FINISH;
-
-throw new AuthenticationException\(
-
-"pulsar server scrame auth  client\_final\_Message  mixNonce not equal, from client: "
-
-+ credential\);
-
-\}
-
-String authMessage =
-
-clientFirstMessageBare + "," + serverFirstMessage + "," + clientFinalMessageWithoutProof;
-
-byte\[\] expectedStoredKey = getStoredKeyByUser\(credential\);
-
-byte\[\] clientSignature = sf.hmac\(expectedStoredKey, authMessage.getBytes\(StandardCharsets.UTF\_8\)\);
-
-byte\[\] decodedProof = Base64.getDecoder\(\).decode\(proof\);
-
-byte\[\] computedStoredKey = sf.storedKey\(clientSignature, decodedProof\);
-
-if \(!Arrays.equals\(computedStoredKey, expectedStoredKey\)\) \{
-
-throw new AuthenticationException\(
-
-"pulsar server scrame auth  client\_final\_Message  is invalid, storekey authentication failed"
-
-+ credential\);
-
-\}
-
-byte\[\] serverKey = getServerKeyByUser\(credential\);
-
-byte\[\] serverSignature = sf.hmac\(serverKey, authMessage.getBytes\(StandardCharsets.UTF\_8\)\);
-
-String serverFinalMessage = "v=" + Base64.getEncoder\(\).encodeToString\(serverSignature\);
-
-// TODO clear
-
-stage = ScramStage.FINAL;
-
-LOG.info\(
-
-"pulsar server scrame auth  client\_final\_Message handle success and return  server\_final\_message : \{\}",
-
-credential\);
-
-return AuthData.of\(serverFinalMessage.getBytes\(StandardCharsets.UTF\_8\)\);
-
-\} catch \(AuthenticationException aue\) \{
-
-throw aue;
-
-\} catch \(Exception e\) \{
-
-throw new AuthenticationException\("ScramStage.FIRST failed"\);
-
-\}
-
-\} else if \(ScramStage.FINAL.equals\(stage\)\) \{
-
-stage = ScramStage.FINISH;
-
-LOG.info\("pulsar server scrame auth finish with success"\);
-
-return null;
-
-\} else \{
-
-LOG.error\("pulsar server scrame auth error with invalid stage"\);
-
-throw new AuthenticationException\(
-
-"Authentication datasource stage is invalid: " + stage + ", from client: " + credential\);
-
-\}
-
-\}
 
 **HTTP Admin Request示例代码：**
 
+
+```
 class :AuthenticationProviderSCRAM implements AuthenticationProvider
 
 @Override
+    @Override
+    public String authenticate(AuthenticationDataSource authDataSource) throws AuthenticationException {
 
-public String authenticate\(AuthenticationDataSource authDataSource\) throws AuthenticationException \{
+        if (!authDataSource.hasDataFromHttp()) {
+            throw new AuthenticationException("Authentication failed: not a HTTP request");
+        }
 
-if \(!authDataSource.hasDataFromHttp\(\)\) \{
+        String clientAddress = authDataSource.getPeerAddress().toString();
 
-throw new AuthenticationException\("Authentication failed: not a HTTP request"\);
+        String httpHeaderValue = authDataSource.getHttpHeader(HTTP_REQ_HEADER_NAME);
+        if ((httpHeaderValue == null) || !httpHeaderValue.startsWith(HTTP_REQ_HEADER_VALUE_PREFIX)) {
+            throw new AuthenticationException(
+                "Authentication datasource have invalid HTTP Authorization header: " + clientAddress);
+        }
+        String token = httpHeaderValue.substring(HTTP_REQ_HEADER_VALUE_PREFIX.length());
+        if (token.isEmpty()) {
+            throw new AuthenticationException(
+                "Authentication datasource does not have a client message: " + clientAddress);
+        }
 
-\}
-
-String clientAddress = authDataSource.getPeerAddress\(\).toString\(\);
-
-String httpHeaderValue = authDataSource.getHttpHeader\(HTTP\_REQ\_HEADER\_NAME\);
-
-if \(\(httpHeaderValue == null\) || !httpHeaderValue.startsWith\(HTTP\_REQ\_HEADER\_VALUE\_PREFIX\)\) \{
-
-throw new AuthenticationException\(
-
-"Authentication datasource have invalid HTTP Authorization header: " + clientAddress\);
-
-\}
-
-String token = httpHeaderValue.substring\(HTTP\_REQ\_HEADER\_VALUE\_PREFIX.length\(\)\);
-
-if \(token.isEmpty\(\)\) \{
-
-throw new AuthenticationException\(
-
-"Authentication datasource does not have a client message: " + clientAddress\);
-
-\}
-
-return validateToken\(token\);
-
-\}
+        return validateToken(token);
+    }
+	
+```
 
 ## Bookkeeper安全加固<a name="section859915246458"></a>
 
 **加固说明：**
 
-1.  新增认证模块：
-    1.  TCP采用SASL/SCRAM-SHA256
-
+1.  新增认证模块：SASL/SCRAM-SHA256
 
 2、metrics 接口设置监听IP、Client IP白名单、支持JSON风格
 
@@ -575,248 +413,81 @@ return validateToken\(token\);
 
 **SASL/SCRAM-SHA256示例代码：**
 
+```
 class SASLBookieAuthProvider implements BookieAuthProvider
 
-@Override
+    @Override
+    public void process(AuthToken authData, AuthCallbacks.GenericCallback<AuthToken> cb) {
+        try {
+            // 处理客户端首次认证请求
+            if (ScramStage.INIT.equals(stage)) {
+				//....
+
+                cb.operationComplete(BKException.Code.OK,
+                    AuthToken.wrap(serverFirstMessage.getBytes(StandardCharsets.UTF_8)));
+
+            }
+            // 校验客户端签名，并返回服务端签名
+            else if (ScramStage.FIRST.equals(stage)) {
+
+				//....
+
+                cb.operationComplete(BKException.Code.OK,
+                    AuthToken.wrap(serverFinalMessage.getBytes(StandardCharsets.UTF_8)));
+
+            }
+            // 处理成功
+            else if (ScramStage.FINAL.equals(stage)) {
+                stage = ScramStage.FINISH;
+
+                LOG.info("ScramStage.FINAL:bookie server sasl scrame handle {}", credential);
+                completeCb.operationComplete(BKException.Code.OK, null);
+            } else {
+                LOG.info("ScramStage.UNKNOW:bookie server sasl scrame handle failed {}", credential);
+                cb.operationComplete(BKException.Code.UnauthorizedAccessException,
+                    AuthToken.wrap("error=unknowStage".getBytes(StandardCharsets.UTF_8)));
+                completeCb.operationComplete(BKException.Code.UnauthorizedAccessException, null);
+            }
+
+        } catch (Exception err) {
+            LOG.error("bookie server sasl scrame handle failed {}", err);
+            cb.operationComplete(BKException.Code.UnauthorizedAccessException,
+                AuthToken.wrap(("error=" + err.getMessage()).getBytes(StandardCharsets.UTF_8)));
+            completeCb.operationComplete(BKException.Code.UnauthorizedAccessException, null);
+        }
+    }
+	
+```
 
-public void process\(AuthToken authData, AuthCallbacks.GenericCallback<AuthToken\> cb\) \{
 
-try \{
-
-// 处理客户端首次认证请求
-
-if \(ScramStage.INIT.equals\(stage\)\) \{
-
-if \(authData == null\) \{
-
-throw new AuthenticationException\(
-
-"ScramStage.INIT:bookie server sasl scrame init handle client\_first\_message and authData is null."\);
-
-\}
-
-String clientFirstMessage = new String\(authData.getData\(\), UTF\_8\);
-
-if \(clientFirstMessage.isEmpty\(\)\) \{
-
-throw new AuthenticationException\(
-
-"ScramStage.INIT:bookie server sasl scrame init handle client\_first\_message is empty"\);
-
-\}
-
-Matcher m = CLIENT\_FIRST\_MESSAGE.matcher\(clientFirstMessage\);
-
-if \(!m.matches\(\)\) \{
-
-throw new AuthenticationException\(
-
-"ScramStage.INIT:bookie server sasl scrame init handle client\_first\_message is invalid, format error "\);
-
-\}
-
-// n,,n=user,r=fyko+d2lbbFgONRv9qkxdawL
-
-clientFirstMessageBare = m.group\(5\);
-
-credential = m.group\(6\);
-
-String clientNonce = m.group\(7\);
-
-String salt = Base64.getEncoder\(\).encodeToString\(getSaltByUser\(credential\)\);
-
-int iteration = getIterationByUser\(credential\);
-
-mixNonce = clientNonce + mServerPartNonce;
-
-serverFirstMessage = String.format\(Locale.ROOT, "r=%s,s=%s,i=%d", mixNonce, salt, iteration\);
-
-stage = ScramStage.FIRST;
-
-LOG.info\(
-
-"ScramStage.INIT:bookie server sasl scrame init handle client\_first\_message success and resturn server\_first\_message ,client username is : \{\}",
-
-credential\);
-
-cb.operationComplete\(BKException.Code.OK,
-
-AuthToken.wrap\(serverFirstMessage.getBytes\(StandardCharsets.UTF\_8\)\)\);
-
-\}
-
-// 校验客户端签名，并返回服务端签名
-
-else if \(ScramStage.FIRST.equals\(stage\)\) \{
-
-if \(authData == null\) \{
-
-throw new AuthenticationException\(
-
-"ScramStage.FIRST:bookie server sasl scrame  handle client\_final\_message and authData is null."
-
-+ credential\);
-
-\}
-
-String clientFinalMessage = new String\(authData.getData\(\), UTF\_8\);
-
-Matcher m = CLIENT\_FINAL\_MESSAGE.matcher\(clientFinalMessage\);
-
-if \(!m.matches\(\)\) \{
-
-stage = ScramStage.FINISH;
-
-throw new AuthenticationException\(
-
-"ScramStage.FIRST:bookie server sasl scrame  handle client\_final\_message invalid, from client: "
-
-+ credential\);
-
-\}
-
-String clientFinalMessageWithoutProof = m.group\(1\);
-
-String clientNonce = m.group\(3\);
-
-String proof = m.group\(4\);
-
-if \(!mixNonce.equals\(clientNonce\)\) \{
-
-stage = ScramStage.FINISH;
-
-throw new AuthenticationException\(
-
-"ScramStage.FIRST:bookie server sasl scrame  handle client\_final\_message mixNonce not equal, from client: "
-
-+ credential\);
-
-\}
-
-String authMessage =
-
-clientFirstMessageBare + "," + serverFirstMessage + "," + clientFinalMessageWithoutProof;
-
-byte\[\] expectedStoredKey = getStoredKeyByUser\(credential\);
-
-byte\[\] clientSignature = sf.hmac\(expectedStoredKey, authMessage.getBytes\(StandardCharsets.UTF\_8\)\);
-
-byte\[\] decodedProof = Base64.getDecoder\(\).decode\(proof\);
-
-byte\[\] computedStoredKey = sf.storedKey\(clientSignature, decodedProof\);
-
-if \(!Arrays.equals\(computedStoredKey, expectedStoredKey\)\) \{
-
-throw new AuthenticationException\(
-
-"ScramStage.FIRST:bookie server sasl scrame  handle client\_final\_message is invalid, authentication failed "
-
-+ credential\);
-
-\}
-
-byte\[\] serverKey = getServerKeyByUser\(credential\);
-
-byte\[\] serverSignature = sf.hmac\(serverKey, authMessage.getBytes\(StandardCharsets.UTF\_8\)\);
-
-String serverFinalMessage = "v=" + Base64.getEncoder\(\).encodeToString\(serverSignature\);
-
-stage = ScramStage.FINAL;
-
-LOG.info\(
-
-"ScramStage.FIRST:bookie server sasl scrame  handle client\_final\_message success and return server\_final\_message \{\}",
-
-credential\);
-
-cb.operationComplete\(BKException.Code.OK,
-
-AuthToken.wrap\(serverFinalMessage.getBytes\(StandardCharsets.UTF\_8\)\)\);
-
-\}
-
-// 处理成功
-
-else if \(ScramStage.FINAL.equals\(stage\)\) \{
-
-stage = ScramStage.FINISH;
-
-LOG.info\("ScramStage.FINAL:bookie server sasl scrame handle \{\}", credential\);
-
-completeCb.operationComplete\(BKException.Code.OK, null\);
-
-\} else \{
-
-LOG.info\("ScramStage.UNKNOW:bookie server sasl scrame handle failed \{\}", credential\);
-
-cb.operationComplete\(BKException.Code.UnauthorizedAccessException,
-
-AuthToken.wrap\("error=unknowStage".getBytes\(StandardCharsets.UTF\_8\)\)\);
-
-completeCb.operationComplete\(BKException.Code.UnauthorizedAccessException, null\);
-
-\}
-
-\} catch \(Exception err\) \{
-
-LOG.error\("bookie server sasl scrame handle failed \{\}", err\);
-
-cb.operationComplete\(BKException.Code.UnauthorizedAccessException,
-
-AuthToken.wrap\(\("error=" + err.getMessage\(\)\).getBytes\(StandardCharsets.UTF\_8\)\)\);
-
-completeCb.operationComplete\(BKException.Code.UnauthorizedAccessException, null\);
-
-\}
-
-\}
 
 **Metrics示例代码：**
+```
+    @Override
+    public void start(Configuration conf) {
+        boolean httpEnabled = conf.getBoolean(PROMETHEUS_STATS_HTTP_ENABLE, DEFAULT_PROMETHEUS_STATS_HTTP_ENABLE);
+        boolean bkHttpServerEnabled = conf.getBoolean("httpServerEnabled", false);
+        // only start its own http server when prometheus http is enabled and bk http server is not enabled.
+        if (httpEnabled && !bkHttpServerEnabled) {
+            int httpPort = conf.getInt(PROMETHEUS_STATS_HTTP_PORT, DEFAULT_PROMETHEUS_STATS_HTTP_PORT);
+            String httpHost = conf.getString(PROMETHEUS_STATS_HTTP_HOST, "0.0.0.0");
+            InetSocketAddress httpEndpoint = InetSocketAddress.createUnresolved(httpHost, httpPort);
+            this.server = new Server(httpEndpoint);
+            ServletContextHandler context = new ServletContextHandler();
+            context.setContextPath("/");
+            server.setHandler(context);
 
-@Override
+            context.addServlet(new ServletHolder(new PrometheusServlet(this, false)), "/metrics");
+            context.addServlet(new ServletHolder(new PrometheusServlet(this, true)), "/metricsjson");
 
-public void start\(Configuration conf\) \{
-
-boolean httpEnabled = conf.getBoolean\(PROMETHEUS\_STATS\_HTTP\_ENABLE, DEFAULT\_PROMETHEUS\_STATS\_HTTP\_ENABLE\);
-
-boolean bkHttpServerEnabled = conf.getBoolean\("httpServerEnabled", false\);
-
-// only start its own http server when prometheus http is enabled and bk http server is not enabled.
-
-if \(httpEnabled && !bkHttpServerEnabled\) \{
-
-int httpPort = conf.getInt\(PROMETHEUS\_STATS\_HTTP\_PORT, DEFAULT\_PROMETHEUS\_STATS\_HTTP\_PORT\);
-
-String httpHost = conf.getString\(PROMETHEUS\_STATS\_HTTP\_HOST, "0.0.0.0"\);
-
-InetSocketAddress httpEndpoint = InetSocketAddress.createUnresolved\(httpHost, httpPort\);
-
-this.server = new Server\(httpEndpoint\);
-
-ServletContextHandler context = new ServletContextHandler\(\);
-
-context.setContextPath\("/"\);
-
-server.setHandler\(context\);
-
-context.addServlet\(new ServletHolder\(new PrometheusServlet\(this, false\)\), "/metrics"\);
-
-context.addServlet\(new ServletHolder\(new PrometheusServlet\(this, true\)\), "/metricsjson"\);
-
-try \{
-
-server.start\(\);
-
-LOG.info\("Started Prometheus stats endpoint at \{\}", httpEndpoint\);
-
-\} catch \(Exception e\) \{
-
-throw new RuntimeException\(e\);
-
-\}
-
-\}
-
+            try {
+                server.start();
+                LOG.info("Started Prometheus stats endpoint at {}", httpEndpoint);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        }
+```
 ## 其他一些工具类：<a name="section1487712818499"></a>
 
 SCRAM签名、验签算法、敏感信息加密解密AES-GCM算法、curator watch zookeeper sasl用户信息（salt、storekey、serverkey、iterations）工具
