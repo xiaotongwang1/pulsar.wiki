@@ -14,7 +14,7 @@
 
 ## 所有zookeeper访问操作java文件<a name="section19957195695820"></a>
 
-**文件路径:**太多了，不一一列举，可以搜索Ids.OPEN\_ACL\_UNSAFE
+**文件路径:** 太多了，不一一列举，可以搜索Ids.OPEN\_ACL\_UNSAFE
 
 **修改说明：**
 
