@@ -83,65 +83,6 @@ pulsar-broker/src/main/java/org/apache/pulsar/broker/stats/prometheus/Prometheus
 
 Prometheus 访问的IP限制（安全改进，虽说都是metrics日志，从安全角度，建议非合法客户端访问失败）
 
-+
-
-+      @FieldContext\(
-
-+            category = CATEGORY\_METRICS,
-
-+            doc = "limit prometheus client ip"\)
-
-+      private Set<String\> limitPrometheusClientIps = null;
-
-+                // ip limit
-
-+                if \(limitClientIps != null && !limitClientIps.isEmpty\(\)\) \{
-
-+                      String clientIp = getRemoteAddr\(request\);
-
-+                    if \(StringUtils.isEmpty\(clientIp\) || !limitClientIps.contains\(clientIp\)\) \{
-
-+                          log.warn\("clientIp \{\} not in the limitClientIps \{\} ", clientIp, limitClientIps\);
-
-+
-
-+                          res.setStatus\(HttpStatus.FORBIDDEN\_403\);
-
-+                          res.setContentType\("text/plain"\);
-
-+                          res.getOutputStream\(\).write\("illegal access ip".getBytes\(\)\);
-
-+                        context.complete\(\);
-
-+                        return;
-
-+                    \}
-
-+                \}
-
-+
-
-res.setStatus\(HttpStatus.OK\_200\);
-
-res.setContentType\("text/plain"\);
-
--                  PrometheusMetricsGenerator.generate\(pulsar, shouldExportTopicMetrics, shouldExportConsumerMetrics, res.getOutputStream\(\)\);
-
-+                String isJsonFormat = request.getParameter\("jsonFormat"\);
-
-+                if \("true".equals\(isJsonFormat\)\) \{
-
-+                      PrometheusMetricsJSONGenerator.generate\(pulsar, shouldExportTopicMetrics, shouldExportConsumerMetrics,
-
-+                          res.getOutputStream\(\)\);
-
-+                \} else \{
-
-+                      PrometheusMetricsGenerator.generate\(pulsar, shouldExportTopicMetrics, shouldExportConsumerMetrics,
-
-+                          res.getOutputStream\(\)\);
-
-+                \}
 
 Metrics servlet接口支持返回JSON格式，方便除了Prometheus系统外的其他监控、统计系统更好计算
 
