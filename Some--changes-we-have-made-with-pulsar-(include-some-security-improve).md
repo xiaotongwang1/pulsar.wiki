@@ -34,7 +34,7 @@ Todo：平滑升级，需要在额外加个System properties开关
 
 由于没有内网DNS解析器，设置advertisedAddress为IP
 
-
+```
       public String getAdvertisedAddress() {
           try {
             if ("ip".equals(advertisedAddress)) {
@@ -70,7 +70,7 @@ Todo：平滑升级，需要在额外加个System properties开关
           }
           throw new UnsupportedOperationException("Can not get local IP");
       }
-
+```
 ## Prometheus客户端IP白名单限制（安全建议）+支持json格式<a name="section141745451104"></a>
 
 **文件路径:**
@@ -87,7 +87,7 @@ Prometheus 访问的IP限制（安全改进，虽说都是metrics日志，从安
 Metrics servlet接口支持返回JSON格式，方便除了Prometheus系统外的其他监控、统计系统更好计算
 
 示例:
-
+```
 \[+      private static void metric\(SimpleTextOutputStream stream, String cluster, String name, long value,
 
 +            boolean jsonFormat\) \{
@@ -125,31 +125,23 @@ Metrics servlet接口支持返回JSON格式，方便除了Prometheus系统外的
 +          \}
 
 \}
-
+```
 ## 支持Bookkeeper Client可配置zookeeper session timeout<a name="section65861471809"></a>
 
 **文件路径:**/pulsar-broker/src/main/java/org/apache/pulsar/broker/BookKeeperClientFactoryImpl.java
 
 **修改说明：**
-
+```
 +          bkConf.setZkTimeout\(\(int\)conf.getZooKeeperSessionTimeoutMillis\(\)\);
-
+```
 ## Prometheus统计zookeeper链接数建议加上安全连接数<a name="section2811103210314"></a>
 
 **文件路径:**/pulsar-zookeeper/src/main/java/org/apache/pulsar/zookeeper/ZooKeeperServerAspect.java
 
 **修改说明：**
 
-+          bkConf.setZkTimeout\(\(int\)conf.getZooKeeperSessionTimeoutMillis\(\)\);
-
-## 支持Bookkeeper Client可配置zookeeper session timeout<a name="section12235434736"></a>
-
-**文件路径:**/pulsar-broker/src/main/java/org/apache/pulsar/broker/BookKeeperClientFactoryImpl.java
-
-**修改说明：**
-
 当前zookeeper开启安全模式时，链接数需要加上安全链接数
-
+```
 -                            return cnxFactory.getNumAliveConnections\(\);
 
 -                        \} else \{
@@ -173,7 +165,7 @@ Metrics servlet接口支持返回JSON格式，方便除了Prometheus系统外的
 +                        return connections;
 
 
-
+```
 # 非侵入式修改<a name="ZH-CN_TOPIC_0000001093291087"></a>
 
 ## Zookeeper安全加固<a name="section2811103210314"></a>
